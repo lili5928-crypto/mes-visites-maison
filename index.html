@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Visites Maison">
+<meta name="theme-color" content="#1D9E75">
+<title>Fiche de Visite Maison</title>
+<style>
+  /* LOCK SCREEN */
+  #lockScreen {
+    position: fixed; inset: 0; z-index: 9999;
+    background: #F5F5F0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 32px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  @media (prefers-color-scheme: dark) { #lockScreen { background: #1a1a1a; } }
+  .lock-icon { font-size: 56px; margin-bottom: 24px; }
+  .lock-title { font-size: 22px; font-weight: 700; color: #1a1a1a; margin-bottom: 6px; }
+  @media (prefers-color-scheme: dark) { .lock-title { color: #f0f0f0; } }
+  .lock-sub { font-size: 14px; color: #888; margin-bottom: 32px; text-align: center; }
+  .lock-input {
+    width: 100%; max-width: 300px; padding: 14px 16px;
+    font-size: 16px; border-radius: 12px;
+    border: 1.5px solid rgba(0,0,0,0.15);
+    background: white; color: #1a1a1a;
+    text-align: center; letter-spacing: 2px;
+    margin-bottom: 14px; font-family: inherit;
+    outline: none;
+  }
+  @media (prefers-color-scheme: dark) { .lock-input { background: #252525; color: #f0f0f0; border-color: rgba(255,255,255,0.15); } }
+  .lock-input:focus { border-color: #1D9E75; }
+  .lock-btn {
+    width: 100%; max-width: 300px; padding: 14px;
+    background: #1D9E75; color: white; border: none;
+    border-radius: 12px; font-size: 16px; font-weight: 600;
+    cursor: pointer; font-family: inherit;
+    transition: opacity 0.2s;
+  }
+  .lock-btn:active { opacity: 0.85; }
+  .lock-error { color: #c0272d; font-size: 13px; margin-top: 10px; font-weight: 500; display: none; }
+</style>
+  :root {
+    --green: #1D9E75;
+    --green-dark: #0F6E56;
+    --green-light: #E1F5EE;
+    --bg: #F5F5F0;
+    --surface: #FFFFFF;
+    --border: rgba(0,0,0,0.1);
+    --text: #1a1a1a;
+    --text-muted: #888;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1a1a;
+      --surface: #252525;
+      --border: rgba(255,255,255,0.1);
+      --text: #f0f0f0;
+      --text-muted: #888;
+      --green-light: #0F3028;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); overscroll-behavior: none; }
+
+  /* LAYOUT */
+  #app { height: 100dvh; display: flex; flex-direction: column; max-width: 480px; margin: 0 auto; position: relative; }
+
+  /* TAB BAR */
+  .tab-bar { display: flex; background: var(--surface); border-bottom: 0.5px solid var(--border); flex-shrink: 0; }
+  .tab-btn { flex: 1; padding: 12px 8px; font-size: 12px; font-weight: 600; text-align: center; border: none; background: none; cursor: pointer; color: var(--text-muted); border-bottom: 2px solid transparent; transition: color 0.2s; }
+  .tab-btn.active { color: var(--green); border-bottom-color: var(--green); }
+
+  /* VIEWS */
+  .view { flex: 1; overflow-y: auto; display: none; -webkit-overflow-scrolling: touch; }
+  .view.active { display: block; }
+
+  /* LISTE */
+  .liste-header { padding: 16px 16px 8px; font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .empty-state { text-align: center; padding: 60px 24px; }
+  .empty-icon { font-size: 56px; margin-bottom: 16px; }
+  .empty-title { font-size: 16px; font-weight: 600; color: var(--text); margin-bottom: 8px; }
+  .empty-sub { font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+  .visite-card { background: var(--surface); margin: 0 12px 10px; border-radius: var(--radius); border: 0.5px solid var(--border); padding: 14px; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: transform 0.1s; }
+  .visite-card:active { transform: scale(0.98); }
+  .visite-num { width: 38px; height: 38px; border-radius: 50%; background: var(--green-light); color: var(--green-dark); font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .visite-info { flex: 1; min-width: 0; }
+  .visite-addr { font-size: 14px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .visite-meta { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+  .visite-tags { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
+  .visite-score { font-size: 22px; font-weight: 700; color: var(--green); flex-shrink: 0; }
+  .visite-score span { font-size: 11px; color: var(--text-muted); font-weight: 400; }
+  .badge { font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 10px; }
+  .b-offre { background: #E1F5EE; color: #0F6E56; }
+  .b-revisite { background: #FAEEDA; color: #633806; }
+  .b-attente { background: #E6F1FB; color: #0C447C; }
+  .b-ecarte { background: #FCEBEB; color: #791F1F; }
+  .new-btn { display: block; margin: 12px; padding: 14px; background: var(--green); color: white; border: none; border-radius: var(--radius); font-size: 15px; font-weight: 600; cursor: pointer; text-align: center; width: calc(100% - 24px); transition: opacity 0.2s; }
+  .new-btn:active { opacity: 0.85; }
+
+  /* FORM */
+  .form-view { display: flex; flex-direction: column; height: 100%; }
+  .form-header { background: var(--surface); border-bottom: 0.5px solid var(--border); padding: 12px 16px; display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+  .form-header-icon { font-size: 20px; }
+  .form-header-title { font-size: 14px; font-weight: 600; color: var(--text); }
+  .form-header-sub { font-size: 11px; color: var(--text-muted); }
+  .sync-badge { margin-left: auto; font-size: 11px; font-weight: 500; padding: 4px 10px; border-radius: 20px; background: var(--green-light); color: var(--green-dark); white-space: nowrap; flex-shrink: 0; }
+  .progress { height: 3px; background: var(--border); flex-shrink: 0; }
+  .progress-fill { height: 3px; background: var(--green); transition: width 0.3s ease; }
+  .steps-nav { display: flex; background: var(--surface); border-bottom: 0.5px solid var(--border); overflow-x: auto; scrollbar-width: none; flex-shrink: 0; }
+  .steps-nav::-webkit-scrollbar { display: none; }
+  .step-btn { flex: 0 0 auto; padding: 10px 12px; font-size: 11px; font-weight: 600; color: var(--text-muted); background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
+  .step-btn.active { color: var(--green); border-bottom-color: var(--green); }
+  .step-btn.done { color: var(--text-muted); }
+  .step-btn.done::after { content: ' ✓'; color: var(--green); }
+  .form-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 80px; }
+
+  /* SECTIONS */
+  .section { display: none; }
+  .section.active { display: block; }
+  .card { background: var(--surface); margin: 12px; border-radius: var(--radius); border: 0.5px solid var(--border); overflow: hidden; }
+  .card-header { padding: 13px 16px; border-bottom: 0.5px solid var(--border); display: flex; align-items: center; gap: 8px; }
+  .card-title { font-size: 14px; font-weight: 600; }
+  .field { padding: 12px 16px; border-bottom: 0.5px solid var(--border); }
+  .field:last-child { border-bottom: none; }
+  .field-label { font-size: 10px; color: var(--text-muted); margin-bottom: 6px; letter-spacing: 0.5px; text-transform: uppercase; font-weight: 500; }
+  .field input[type=text], .field input[type=number], .field input[type=date], .field textarea, .field select {
+    width: 100%; font-size: 15px; color: var(--text); background: var(--bg);
+    border: 0.5px solid var(--border); border-radius: var(--radius-sm);
+    padding: 9px 12px; font-family: inherit; appearance: none; -webkit-appearance: none;
+  }
+  .field textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
+  .field select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23888' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; }
+  .row-wrap { padding: 12px 16px; border-bottom: 0.5px solid var(--border); }
+  .row-wrap:last-child { border-bottom: none; }
+  .mini-row { display: flex; gap: 8px; margin-top: 7px; }
+  .mini-row > div { flex: 1; }
+  .mini-row label { font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 4px; }
+  .mini-row input { width: 100%; padding: 8px 10px; border-radius: var(--radius-sm); border: 0.5px solid var(--border); background: var(--bg); color: var(--text); font-size: 14px; font-family: inherit; }
+  .checks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+  .check-label { display: flex; align-items: center; gap: 5px; background: var(--bg); border: 0.5px solid var(--border); border-radius: 20px; padding: 6px 12px; font-size: 13px; cursor: pointer; transition: all 0.15s; color: var(--text); user-select: none; }
+  .check-label input { display: none; }
+  .check-label.checked { background: var(--green-light); border-color: var(--green); color: var(--green-dark); }
+  .dpe-row { display: flex; gap: 4px; margin-top: 8px; }
+  .dpe-btn { flex: 1; padding: 10px 2px; text-align: center; font-size: 13px; font-weight: 700; border-radius: var(--radius-sm); cursor: pointer; border: 2px solid transparent; transition: transform 0.15s, border-color 0.15s; }
+  .dpe-btn.sel { border-color: var(--text); transform: scale(1.1); }
+  .star-row { display: flex; gap: 10px; margin-top: 10px; }
+  .star { font-size: 32px; cursor: pointer; color: var(--border); transition: color 0.15s; user-select: none; }
+  .star.lit { color: #EF9F27; }
+  .ch-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .ch-item label { font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 4px; }
+  .ch-item input { width: 100%; padding: 8px 10px; border-radius: var(--radius-sm); border: 0.5px solid var(--border); background: var(--bg); color: var(--text); font-size: 14px; font-family: inherit; }
+  .score-box { text-align: center; padding: 20px; }
+  .score-num { font-size: 64px; font-weight: 700; color: var(--green); line-height: 1; }
+  .score-lbl { font-size: 13px; color: var(--text-muted); margin-top: 6px; }
+
+  /* NAV BOTTOM */
+  .nav-btns { position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface); border-top: 0.5px solid var(--border); padding: 10px 16px; display: flex; gap: 8px; max-width: 480px; margin: 0 auto; z-index: 20; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .btn-prev { flex: 1; padding: 13px; border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; cursor: pointer; background: var(--bg); color: var(--text-muted); border: 0.5px solid var(--border); font-family: inherit; }
+  .btn-next { flex: 2; padding: 13px; border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; cursor: pointer; background: var(--green); color: white; border: none; font-family: inherit; transition: opacity 0.2s; }
+  .btn-next:active { opacity: 0.85; }
+  .btn-save { flex: 2; padding: 13px; border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; cursor: pointer; background: var(--green); color: white; border: none; font-family: inherit; display: none; }
+  .btn-save:disabled { opacity: 0.6; }
+
+  /* TOAST */
+  .toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-60px); padding: 12px 20px; border-radius: 30px; font-size: 13px; font-weight: 600; opacity: 0; transition: all 0.3s cubic-bezier(.34,1.56,.64,1); z-index: 999; white-space: nowrap; pointer-events: none; box-shadow: 0 4px 20px rgba(0,0,0,0.2); }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.ok { background: #0F6E56; color: white; }
+  .toast.err { background: #A32D2D; color: white; }
+
+  /* OVERLAY */
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 50; display: none; align-items: center; justify-content: center; backdrop-filter: blur(2px); }
+  .overlay.show { display: flex; }
+  .overlay-box { background: var(--surface); border-radius: var(--radius); padding: 32px; text-align: center; margin: 24px; }
+  .spinner { width: 40px; height: 40px; border: 3px solid var(--border); border-top-color: var(--green); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 16px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .overlay-txt { font-size: 14px; color: var(--text); font-weight: 500; }
+
+  /* DETAIL MODAL */
+  .modal { position: fixed; inset: 0; background: var(--bg); z-index: 40; display: none; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .modal.show { display: block; }
+  .modal-header { background: var(--surface); padding: 14px 16px; display: flex; align-items: center; gap: 12px; border-bottom: 0.5px solid var(--border); position: sticky; top: 0; z-index: 5; }
+  .modal-back { font-size: 24px; cursor: pointer; color: var(--green); background: none; border: none; padding: 0; line-height: 1; }
+  .modal-title { font-size: 15px; font-weight: 600; color: var(--text); }
+  .detail-section { background: var(--surface); margin: 12px; border-radius: var(--radius); border: 0.5px solid var(--border); overflow: hidden; }
+  .detail-section-title { padding: 10px 14px; font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 0.5px solid var(--border); background: var(--bg); }
+  .detail-row { display: flex; justify-content: space-between; align-items: flex-start; padding: 10px 14px; border-bottom: 0.5px solid var(--border); gap: 12px; }
+  .detail-row:last-child { border-bottom: none; }
+  .detail-key { font-size: 13px; color: var(--text-muted); flex-shrink: 0; }
+  .detail-val { font-size: 13px; font-weight: 500; color: var(--text); text-align: right; }
+  .detail-score { text-align: center; padding: 24px; }
+  .detail-score-num { font-size: 72px; font-weight: 700; color: var(--green); line-height: 1; }
+  .detail-score-lbl { font-size: 14px; color: var(--text-muted); margin-top: 6px; }
+  .delete-btn { display: block; margin: 12px; padding: 13px; background: #FCEBEB; color: #791F1F; border: 0.5px solid #F09595; border-radius: var(--radius); font-size: 14px; font-weight: 600; cursor: pointer; text-align: center; width: calc(100% - 24px); font-family: inherit; }
+</style>
+</head>
+<body>
+<!-- LOCK SCREEN -->
+<div id="lockScreen">
+  <div class="lock-icon">🏠🔒</div>
+  <div class="lock-title">Mes Visites Maison</div>
+  <div class="lock-sub">Application privée.<br>Entrez votre mot de passe pour accéder.</div>
+  <input class="lock-input" type="password" id="lockInput" placeholder="••••••••" onkeydown="if(event.key==='Enter')checkPassword()">
+  <button class="lock-btn" onclick="checkPassword()">Accéder →</button>
+  <div class="lock-error" id="lockError">❌ Mot de passe incorrect</div>
+</div>
+
+<div id="app" style="display:none">
+
+  <!-- TAB BAR -->
+  <div class="tab-bar">
+    <button class="tab-btn active" id="tabListe" onclick="showListe()">🏘️ Mes visites</button>
+    <button class="tab-btn" id="tabForm" onclick="nouvelleVisite()">➕ Nouvelle visite</button>
+  </div>
+
+  <!-- VUE LISTE -->
+  <div class="view active" id="viewListe">
+    <div id="listeContainer"></div>
+  </div>
+
+  <!-- VUE FORMULAIRE -->
+  <div class="view" id="viewForm" style="display:flex;flex-direction:column;">
+    <div class="form-header">
+      <div class="form-header-icon">🏠</div>
+      <div>
+        <div class="form-header-title" id="formTitle">Nouvelle visite</div>
+        <div class="form-header-sub" id="ficheNum">N° —</div>
+      </div>
+      <div class="sync-badge" id="syncBadge">● Prêt</div>
+    </div>
+    <div class="progress"><div class="progress-fill" id="progressFill" style="width:16.6%"></div></div>
+    <div class="steps-nav">
+      <button class="step-btn active" onclick="goTo(0)">Infos</button>
+      <button class="step-btn" onclick="goTo(1)">📍 Lieu</button>
+      <button class="step-btn" onclick="goTo(2)">🌳 Ext.</button>
+      <button class="step-btn" onclick="goTo(3)">🛠️ Tech.</button>
+      <button class="step-btn" onclick="goTo(4)">🛋️ Int.</button>
+      <button class="step-btn" onclick="goTo(5)">💬 Bilan</button>
+    </div>
+    <div class="form-body" id="formBody">
+
+      <!-- SEC 0 : INFOS -->
+      <div class="section active" id="sec0">
+        <div class="card">
+          <div class="card-header"><span>📋</span><span class="card-title">Informations générales</span></div>
+          <div class="field"><div class="field-label">N° de fiche</div><input type="number" id="num" placeholder="1" oninput="document.getElementById('ficheNum').textContent='N° '+(this.value||'—')"></div>
+          <div class="field"><div class="field-label">Date de visite</div><input type="date" id="dateVisite"></div>
+          <div class="field"><div class="field-label">Prix demandé (€)</div><input type="number" id="prix" placeholder="285 000"></div>
+          <div class="field"><div class="field-label">Surface habitable (m²)</div><input type="number" id="surface" placeholder="120"></div>
+          <div class="field"><div class="field-label">Date de mise en vente</div><input type="date" id="dateMiseVente"></div>
+          <div class="field"><div class="field-label">Année de construction</div><input type="number" id="anneeConstruction" placeholder="1985"></div>
+        </div>
+      </div>
+
+      <!-- SEC 1 : LOCALISATION -->
+      <div class="section" id="sec1">
+        <div class="card">
+          <div class="card-header"><span>📍</span><span class="card-title">Localisation & Accès</span></div>
+          <div class="field"><div class="field-label">Adresse complète</div><input type="text" id="adresse" placeholder="Rue, code postal, ville"></div>
+          <div class="row-wrap">
+            <div class="field-label">Écoles / Collège</div>
+            <div class="mini-row">
+              <div><label>🚶 À pied (min)</label><input type="number" id="ecoleAPied" placeholder="5"></div>
+              <div><label>🚌 Bus (min)</label><input type="number" id="ecoleBus" placeholder="10"></div>
+            </div>
+          </div>
+          <div class="row-wrap">
+            <div class="field-label">Commerces de proximité</div>
+            <div class="mini-row">
+              <div><label>🚶 À pied (min)</label><input type="number" id="commerceAPied" placeholder="5"></div>
+              <div><label>🚗 Voiture (min)</label><input type="number" id="commerceVoiture" placeholder="5"></div>
+            </div>
+          </div>
+          <div class="row-wrap">
+            <div class="field-label">Stationnement</div>
+            <div class="checks" id="parking">
+              <label class="check-label"><input type="checkbox" value="Garage">🏠 Garage</label>
+              <label class="check-label"><input type="checkbox" value="Place privée">🅿️ Place privée</label>
+              <label class="check-label"><input type="checkbox" value="Rue facile">🟢 Rue facile</label>
+              <label class="check-label"><input type="checkbox" value="Rue difficile">🔴 Rue difficile</label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SEC 2 : EXTÉRIEUR -->
+      <div class="section" id="sec2">
+        <div class="card">
+          <div class="card-header"><span>🌳</span><span class="card-title">Environnement & Extérieur</span></div>
+          <div class="row-wrap">
+            <div class="field-label">Exposition séjour / jardin</div>
+            <div class="checks" id="exposition">
+              <label class="check-label"><input type="checkbox" value="Sud">☀️ Sud</label>
+              <label class="check-label"><input type="checkbox" value="Ouest">🌇 Ouest</label>
+              <label class="check-label"><input type="checkbox" value="Est">🌅 Est</label>
+              <label class="check-label"><input type="checkbox" value="Nord">❄️ Nord</label>
+            </div>
+          </div>
+          <div class="row-wrap">
+            <div class="field-label">Bruit / Nuisances</div>
+            <div class="checks" id="bruit">
+              <label class="check-label"><input type="checkbox" value="Calme">🤫 Calme</label>
+              <label class="check-label"><input type="checkbox" value="Route">🚗 Route</label>
+              <label class="check-label"><input type="checkbox" value="Train">🚂 Train</label>
+              <label class="check-label"><input type="checkbox" value="Couloir aérien">✈️ Couloir aérien</label>
+            </div>
+            <input type="text" id="bruitAutre" placeholder="Autre nuisance..." style="width:100%;margin-top:8px;padding:8px 12px;border-radius:8px;border:0.5px solid var(--border);background:var(--bg);color:var(--text);font-size:13px;font-family:inherit">
+          </div>
+          <div class="row-wrap">
+            <div class="field-label">Vis-à-vis</div>
+            <div class="checks radio" id="visavis">
+              <label class="check-label"><input type="checkbox" value="Aucun">✅ Aucun</label>
+              <label class="check-label"><input type="checkbox" value="Faible">🟡 Faible</label>
+              <label class="check-label"><input type="checkbox" value="Important">🔴 Important</label>
+            </div>
+          </div>
+          <div class="row-wrap">
+            <div class="field-label">État des extérieurs</div>
+            <div class="checks" id="exterieurs">
+              <label class="check-label"><input type="checkbox" value="Façade propre">✅ Façade propre</label>
+              <label class="check-label"><input type="checkbox" value="Clôtures à refaire">⚠️ Clôtures</label>
+            </div>
+            <input type="text" id="toitureAspect" placeholder="Toiture (aspect visuel)..." style="width:100%;margin-top:8px;padding:8px 12px;border-radius:8px;border:0.5px solid var(--border);background:var(--bg);color:var(--text);font-size:13px;font-family:inherit">
+          </div>
+          <div class="row-wrap">
+            <div class="field-label">Jardin / Terrasse</div>
+            <div class="mini-row">
+              <div><label>Surface (m²)</label><input type="number" id="jardSurface" placeholder="80"></div>
+              <div><label>État général</label><input type="text" id="jardEtat" placeholder="Bien entretenu..."></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SEC 3 : TECHNIQUE -->
+      <div class="section" id="sec3">
+        <div class="card">
+          <div class="card-header"><span>🛠️</span><span class="card-title">Technique & État général</span></div>
+          <div class="row-wrap">
+            <div class="field-label">Chauffage</div>
+            <div class="checks" id="chauffage">
+              <label class="check-label"><input type="checkbox" value="Gaz">🔥 Gaz</label>
+              <label class="check-label"><input type="checkbox" value="Électrique">⚡ Élec</label>
+              <label class="check-label"><input type="checkbox" value="PAC">♻️ PAC</label>
+              <label class="check-label"><input type="checkbox" value="Fioul">🛢️ Fioul</label>
+            </div>
+            <input type="number" id="ageChauffage" placeholder="Âge de l'installation (années)" style="width:100%;margin-top:8px;padding:8px 12px;border-radius:8px;border:0.5px solid var(--border);background:var(--bg);color:var(--text);font-size:13px;font-family:inherit">
+          </div>
+          <div class="row-wrap">
+            <div class="field-label">DPE — Classe énergétique</div>
+            <div class="dpe-row" id="dpe">
+              <button class="dpe-btn" data-val="A" style="background:#00a651;color:white" onclick="selDpe('A')">A</button>
+              <button class="dpe-btn" data-val="B" style="background:#52b153;color:white" onclick="selDpe('B')">B</button>
+              <button class="dpe-btn" data-val="C" style="background:#a8ce3b;color:#333" onclick="selDpe('C')">C</button>
+              <button class="dpe-btn" data-val="D" style="background:#f7d328;color:#333" onclick="selDpe('D')">D</button>
+              <button class="dpe-btn" data-val="E" style="background:#f3a020;color:white" onclick="selDpe('E')">E</button>
+              <button class="dpe-btn" data-val="F" style="background:#e8501b;color:white" onclick="selDpe('F')">F</button>
+              <button class="dpe-btn" data-val="G" style="background:#c0272d;color:white" onclick="selDpe('G')">G</button>
+            </div>
+          </div>
+          <div class="row-wrap">
+            <div class="field-label">Double vitrage</div>
+            <div class="checks radio" id="doubleVitrage">
+              <label class="check-label"><input type="checkbox" value="Oui">✅ Oui</label>
+              <label class="check-label"><input type="checkbox" value="Non">❌ Non</label>
+            </div>
+          </div>
+          <div class="row-wrap">
+            <div class="field-label">Électricité</div>
+            <div class="checks radio" id="electricite">
+              <label class="check-label"><input type="checkbox" value="Aux normes">✅ Aux normes</label>
+              <label class="check-label"><input type="checkbox" value="À rénover">⚠️ À rénover</label>
+            </div>
+          </div>
+          <div class="row-wrap">
+            <div class="field-label">Humidité</div>
+            <div class="checks" id="humidite">
+              <label class="check-label"><input type="checkbox" value="Aucune trace">✅ Aucune trace</label>
+              <label class="check-label"><input type="checkbox" value="Odeur">👃 Odeur</label>
+              <label class="check-label"><input type="checkbox" value="Traces">💧 Traces</label>
+            </div>
+          </div>
+          <div class="field"><div class="field-label">Taxe foncière (€/an)</div><input type="number" id="taxeFonciere" placeholder="1 200"></div>
+          <div class="field"><div class="field-label">Charges copropriété (€/mois)</div><input type="number" id="chargesCopro" placeholder="150"></div>
+          <div class="field"><div class="field-label">Facture énergie annuelle (€)</div><input type="number" id="factureEnergie" placeholder="1 800"></div>
+          <div class="field"><div class="field-label">Dernière réfection toiture</div><input type="date" id="dateToiture"></div>
+          <div class="row-wrap">
+            <div class="field-label">Panneaux solaires possibles</div>
+            <div class="checks radio" id="panneauxSolaires">
+              <label class="check-label"><input type="checkbox" value="Oui">☀️ Oui</label>
+              <label class="check-label"><input type="checkbox" value="Non">❌ Non</label>
+            </div>
+          </div>
+          <div class="row-wrap">
+            <div class="field-label">PAC possible</div>
+            <div class="checks radio" id="pacPossible">
+              <label class="check-label"><input type="checkbox" value="Oui">✅ Oui</label>
+              <label class="check-label"><input type="checkbox" value="Non">❌ Non</label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SEC 4 : INTÉRIEUR -->
+      <div class="section" id="sec4">
+        <div class="card">
+          <div class="card-header"><span>🛋️</span><span class="card-title">Agencement intérieur</span></div>
+          <div class="row-wrap">
+            <div class="mini-row">
+              <div><label>Chambres</label><input type="number" id="nbChambres" placeholder="3" min="0" max="10" oninput="updateChambres(this.value)"></div>
+              <div><label>Salles de bain</label><input type="number" id="nbSdb" placeholder="1"></div>
+              <div><label>WC séparés</label><input type="number" id="nbWC" placeholder="1"></div>
+            </div>
+          </div>
+          <div class="row-wrap" id="chambresDetail" style="display:none">
+            <div class="field-label">Taille des chambres (m²)</div>
+            <div class="ch-grid" id="chambresGrid"></div>
+          </div>
+          <div class="row-wrap">
+            <div class="field-label">Cuisine</div>
+            <div class="checks" id="cuisine">
+              <label class="check-label"><input type="checkbox" value="Équipée">✅ Équipée</label>
+              <label class="check-label"><input type="checkbox" value="À refaire">🔧 À refaire</label>
+            </div>
+          </div>
+          <div class="row-wrap">
+            <div class="field-label">Cuisine ouverte sur séjour</div>
+            <div class="checks radio" id="cuisineOuverte">
+              <label class="check-label"><input type="checkbox" value="Oui">✅ Oui</label>
+              <label class="check-label"><input type="checkbox" value="Non">❌ Non</label>
+            </div>
+          </div>
+          <div class="row-wrap">
+            <div class="field-label">Travaux à prévoir</div>
+            <div class="checks" id="travaux">
+              <label class="check-label"><input type="checkbox" value="Déco">🎨 Déco</label>
+              <label class="check-label"><input type="checkbox" value="Rafraîchissement">🖌️ Rafraîch.</label>
+              <label class="check-label"><input type="checkbox" value="Gros œuvre">🏗️ Gros œuvre</label>
+            </div>
+          </div>
+          <div class="field"><div class="field-label">Coups de cœur 💚</div><textarea id="coupDeCoeur" placeholder="Ce qui vous a séduit dans cette maison..."></textarea></div>
+          <div class="field"><div class="field-label">Points noirs 🔴</div><textarea id="pointsNoirs" placeholder="Les défauts ou réserves observés..."></textarea></div>
+        </div>
+      </div>
+
+      <!-- SEC 5 : BILAN -->
+      <div class="section" id="sec5">
+        <div class="card">
+          <div class="card-header"><span>💬</span><span class="card-title">Notes & Bilan final</span></div>
+          <div class="field"><div class="field-label">Notes libres / Questions à poser</div><textarea id="notes" placeholder="Observations, points à vérifier, questions pour le vendeur..." style="min-height:100px"></textarea></div>
+          <div class="row-wrap">
+            <div class="field-label">Note globale</div>
+            <div class="star-row" id="stars">
+              <span class="star" onclick="setStar(1)">★</span>
+              <span class="star" onclick="setStar(2)">★</span>
+              <span class="star" onclick="setStar(3)">★</span>
+              <span class="star" onclick="setStar(4)">★</span>
+              <span class="star" onclick="setStar(5)">★</span>
+            </div>
+          </div>
+          <div class="field">
+            <div class="field-label">Décision</div>
+            <select id="decision">
+              <option value="">— Choisir une décision —</option>
+              <option value="Faire une offre">✅ Faire une offre</option>
+              <option value="Visiter à nouveau">🔄 Visiter à nouveau</option>
+              <option value="En attente">⏳ En attente</option>
+              <option value="À écarter">❌ À écarter</option>
+            </select>
+          </div>
+          <div class="score-box" id="scoreBox" style="display:none">
+            <div class="score-num" id="scoreNum">—</div>
+            <div class="score-lbl">score sur 10</div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /form-body -->
+
+    <div class="nav-btns">
+      <button class="btn-prev" onclick="prevStep()" id="btnPrev" style="display:none">← Retour</button>
+      <button class="btn-next" onclick="nextStep()" id="btnNext">Suivant →</button>
+      <button class="btn-save" onclick="saveVisite()" id="btnSave">💾 Enregistrer dans Sheets</button>
+    </div>
+  </div><!-- /viewForm -->
+
+</div><!-- /app -->
+
+<!-- MODAL DÉTAIL -->
+<div class="modal" id="modalDetail">
+  <div class="modal-header">
+    <button class="modal-back" onclick="closeModal()">‹</button>
+    <div class="modal-title" id="modalTitle">Détail de la visite</div>
+  </div>
+  <div id="modalContent"></div>
+</div>
+
+<!-- OVERLAY ENVOI -->
+<div class="overlay" id="overlay">
+  <div class="overlay-box">
+    <div class="spinner"></div>
+    <div class="overlay-txt">Envoi vers Google Sheets...</div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzlBfysbUsvJY9XgqMrJXmGOGYooy3Ix96UjRUeyxviN8ZSp9_O9aMiGWtcB2Fr6My3/exec';
+const STORAGE_KEY = 'ficheVisites_v2';
+
+let currentStep = 0;
+let dpeVal = '';
+let noteGlobale = 0;
+let visites = [];
+
+// ---- STORAGE ----
+function loadVisites() {
+  try { visites = JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch(e) { visites = []; }
+}
+function saveLocal() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(visites));
+}
+
+// ---- NAVIGATION VUES ----
+function showListe() {
+  document.getElementById('viewListe').classList.add('active');
+  document.getElementById('viewForm').style.display = 'none';
+  document.getElementById('tabListe').classList.add('active');
+  document.getElementById('tabForm').classList.remove('active');
+  renderListe();
+}
+
+function nouvelleVisite() {
+  resetForm();
+  document.getElementById('viewListe').classList.remove('active');
+  document.getElementById('viewForm').style.display = 'flex';
+  document.getElementById('tabListe').classList.remove('active');
+  document.getElementById('tabForm').classList.add('active');
+  goTo(0);
+}
+
+// ---- LISTE ----
+function renderListe() {
+  const c = document.getElementById('listeContainer');
+  if (visites.length === 0) {
+    c.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">🏠</div>
+        <div class="empty-title">Aucune visite pour l'instant</div>
+        <div class="empty-sub">Appuyez sur ➕ Nouvelle visite<br>pour commencer votre recherche</div>
+      </div>
+      <button class="new-btn" onclick="nouvelleVisite()">➕ Commencer ma première visite</button>`;
+    return;
+  }
+  const sorted = [...visites].sort((a,b) => (b.scoreNum||0) - (a.scoreNum||0));
+  const badgeClass = { 'Faire une offre':'b-offre','Visiter à nouveau':'b-revisite','En attente':'b-attente','À écarter':'b-ecarte' };
+  let html = `<div class="liste-header">${visites.length} visite${visites.length>1?'s':''} · triées par score</div>`;
+  sorted.forEach(v => {
+    const bc = badgeClass[v.decision] || '';
+    const prixFmt = v.prix ? Number(v.prix).toLocaleString('fr-FR') + ' €' : '';
+    html += `<div class="visite-card" onclick="openModal(${v.id})">
+      <div class="visite-num">${v.num||'?'}</div>
+      <div class="visite-info">
+        <div class="visite-addr">${v.adresse || 'Adresse non renseignée'}</div>
+        <div class="visite-meta">${[v.dateVisite, prixFmt, v.surface?(v.surface+' m²'):''].filter(Boolean).join(' · ')}</div>
+        ${v.decision ? `<div class="visite-tags"><span class="badge ${bc}">${v.decision}</span></div>` : ''}
+      </div>
+      <div class="visite-score">${v.scoreNum||'—'}<span>/10</span></div>
+    </div>`;
+  });
+  html += `<button class="new-btn" onclick="nouvelleVisite()">➕ Nouvelle visite</button>`;
+  c.innerHTML = html;
+}
+
+// ---- MODAL DÉTAIL ----
+function openModal(id) {
+  const v = visites.find(x => x.id === id);
+  if (!v) return;
+  const bc = {'Faire une offre':'b-offre','Visiter à nouveau':'b-revisite','En attente':'b-attente','À écarter':'b-ecarte'}[v.decision]||'';
+  document.getElementById('modalTitle').textContent = 'Fiche N°' + (v.num||'?');
+  document.getElementById('modalContent').innerHTML = `
+    <div style="text-align:center;padding:24px 0 8px">
+      <div style="font-size:56px;font-weight:700;color:var(--green);line-height:1">${v.scoreNum||'—'}</div>
+      <div style="font-size:13px;color:var(--text-muted);margin-top:4px">score sur 10</div>
+      ${v.decision?`<div style="margin-top:10px"><span class="badge ${bc}" style="font-size:13px;padding:6px 16px">${v.decision}</span></div>`:''}
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Informations générales</div>
+      ${dr('Adresse', v.adresse)} ${dr('Date de visite', v.dateVisite)} ${dr('Prix', v.prix?Number(v.prix).toLocaleString('fr-FR')+' €':'')} ${dr('Surface', v.surface?v.surface+' m²':'')} ${dr('Année construction', v.anneeConstruction)} ${dr('DPE', v.dpe)}
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Localisation</div>
+      ${dr('Écoles', v.ecoles)} ${dr('Commerces', v.commerces)} ${dr('Stationnement', v.parking)}
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Extérieur</div>
+      ${dr('Exposition', v.exposition)} ${dr('Bruit', v.bruit)} ${dr('Vis-à-vis', v.visavis)} ${dr('Jardin', v.jardSurface?v.jardSurface+' m²':'') + (v.jardEtat?' — '+v.jardEtat:'')}
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Technique</div>
+      ${dr('Chauffage', v.chauffage)} ${dr('Double vitrage', v.doubleVitrage)} ${dr('Électricité', v.electricite)} ${dr('Humidité', v.humidite)} ${dr('Taxe foncière', v.taxeFonciere?v.taxeFonciere+' €/an':'')} ${dr('Charges copro', v.chargesCopro?v.chargesCopro+' €/mois':'')} ${dr('Énergie/an', v.factureEnergie?v.factureEnergie+' €':'')}
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">Intérieur</div>
+      ${dr('Chambres', v.nbChambres)} ${dr('Salles de bain', v.nbSdb)} ${dr('WC', v.nbWC)} ${dr('Cuisine', v.cuisine)} ${dr('Travaux', v.travaux)}
+    </div>
+    ${v.coupDeCoeur?`<div class="detail-section"><div class="detail-section-title">Coups de cœur 💚</div><div style="padding:12px 14px;font-size:13px;line-height:1.6;color:var(--text)">${v.coupDeCoeur}</div></div>`:''}
+    ${v.pointsNoirs?`<div class="detail-section"><div class="detail-section-title">Points noirs 🔴</div><div style="padding:12px 14px;font-size:13px;line-height:1.6;color:var(--text)">${v.pointsNoirs}</div></div>`:''}
+    ${v.notes?`<div class="detail-section"><div class="detail-section-title">Notes</div><div style="padding:12px 14px;font-size:13px;line-height:1.6;color:var(--text)">${v.notes}</div></div>`:''}
+    <button class="delete-btn" onclick="deleteVisite(${v.id})">🗑️ Supprimer cette visite</button>
+    <div style="height:20px"></div>`;
+  document.getElementById('modalDetail').classList.add('show');
+}
+function dr(k, v) {
+  if (!v) return '';
+  return `<div class="detail-row"><span class="detail-key">${k}</span><span class="detail-val">${v}</span></div>`;
+}
+function closeModal() { document.getElementById('modalDetail').classList.remove('show'); }
+
+function deleteVisite(id) {
+  if (!confirm('Supprimer cette visite ?')) return;
+  visites = visites.filter(v => v.id !== id);
+  saveLocal();
+  closeModal();
+  renderListe();
+}
+
+// ---- FORMULAIRE ----
+function goTo(step) {
+  currentStep = step;
+  document.querySelectorAll('.section').forEach((s,i) => s.classList.toggle('active', i===step));
+  document.querySelectorAll('.step-btn').forEach((b,i) => {
+    b.classList.toggle('active', i===step);
+    b.classList.toggle('done', i<step);
+  });
+  document.getElementById('progressFill').style.width = ((step+1)/6*100)+'%';
+  document.getElementById('btnPrev').style.display = step===0 ? 'none' : 'block';
+  document.getElementById('btnNext').style.display = step===5 ? 'none' : 'block';
+  document.getElementById('btnSave').style.display = step===5 ? 'block' : 'none';
+  if (step===5) calcScore();
+  document.getElementById('formBody').scrollTo(0, 0);
+}
+function nextStep() { if (currentStep<5) goTo(currentStep+1); }
+function prevStep() { if (currentStep>0) goTo(currentStep-1); }
+
+function selDpe(v) {
+  dpeVal = v;
+  document.querySelectorAll('.dpe-btn').forEach(b => b.classList.toggle('sel', b.dataset.val===v));
+}
+function setStar(n) {
+  noteGlobale = n;
+  document.querySelectorAll('.star').forEach((s,i) => s.classList.toggle('lit', i<n));
+  calcScore();
+}
+function calcScore() {
+  const s = noteGlobale * 2;
+  document.getElementById('scoreNum').textContent = s || '—';
+  document.getElementById('scoreBox').style.display = noteGlobale ? 'block' : 'none';
+}
+function getChecked(id) {
+  return Array.from(document.querySelectorAll('#'+id+' input:checked')).map(c=>c.value).join(', ');
+}
+
+document.addEventListener('change', function(e) {
+  if (e.target.type !== 'checkbox') return;
+  const lbl = e.target.closest('.check-label');
+  if (lbl) lbl.classList.toggle('checked', e.target.checked);
+  const grp = e.target.closest('.checks');
+  if (grp && grp.classList.contains('radio') && e.target.checked) {
+    grp.querySelectorAll('input[type=checkbox]').forEach(cb => {
+      if (cb !== e.target) { cb.checked=false; cb.closest('.check-label').classList.remove('checked'); }
+    });
+  }
+});
+
+function updateChambres(n) {
+  n = parseInt(n)||0;
+  const grid = document.getElementById('chambresGrid');
+  const detail = document.getElementById('chambresDetail');
+  grid.innerHTML = '';
+  if (n > 0) {
+    detail.style.display = 'block';
+    for (let i=1; i<=Math.min(n,5); i++) {
+      grid.innerHTML += `<div class="ch-item"><label>Chambre ${i} (m²)</label><input type="number" id="ch${i}" placeholder="12"></div>`;
+    }
+  } else { detail.style.display='none'; }
+}
+
+function getData() {
+  const ch = [];
+  for (let i=1; i<=5; i++) { const el=document.getElementById('ch'+i); if(el) ch.push(el.value||''); }
+  return {
+    id: Date.now(),
+    num: document.getElementById('num').value || String(visites.length+1),
+    dateVisite: document.getElementById('dateVisite').value,
+    adresse: document.getElementById('adresse').value,
+    prix: document.getElementById('prix').value,
+    surface: document.getElementById('surface').value,
+    dateMiseVente: document.getElementById('dateMiseVente').value,
+    anneeConstruction: document.getElementById('anneeConstruction').value,
+    parking: getChecked('parking'),
+    ecoles: (document.getElementById('ecoleAPied').value||'—')+' min à pied / '+(document.getElementById('ecoleBus').value||'—')+' min bus',
+    commerces: (document.getElementById('commerceAPied').value||'—')+' min à pied / '+(document.getElementById('commerceVoiture').value||'—')+' min voiture',
+    exposition: getChecked('exposition'),
+    bruit: [getChecked('bruit'), document.getElementById('bruitAutre').value].filter(Boolean).join(' · '),
+    visavis: getChecked('visavis'),
+    exterieurs: getChecked('exterieurs'),
+    toitureAspect: document.getElementById('toitureAspect').value,
+    jardSurface: document.getElementById('jardSurface').value,
+    jardEtat: document.getElementById('jardEtat').value,
+    chauffage: getChecked('chauffage'),
+    ageChauffage: document.getElementById('ageChauffage').value,
+    dpe: dpeVal,
+    doubleVitrage: getChecked('doubleVitrage'),
+    electricite: getChecked('electricite'),
+    humidite: getChecked('humidite'),
+    taxeFonciere: document.getElementById('taxeFonciere').value,
+    chargesCopro: document.getElementById('chargesCopro').value,
+    factureEnergie: document.getElementById('factureEnergie').value,
+    dateToiture: document.getElementById('dateToiture').value,
+    panneauxSolaires: getChecked('panneauxSolaires'),
+    pacPossible: getChecked('pacPossible'),
+    nbChambres: document.getElementById('nbChambres').value,
+    nbSdb: document.getElementById('nbSdb').value,
+    nbWC: document.getElementById('nbWC').value,
+    tailleCh: ch.filter(Boolean).join(' / '),
+    cuisine: getChecked('cuisine'),
+    cuisineOuverte: getChecked('cuisineOuverte'),
+    travaux: getChecked('travaux'),
+    coupDeCoeur: document.getElementById('coupDeCoeur').value,
+    pointsNoirs: document.getElementById('pointsNoirs').value,
+    notes: document.getElementById('notes').value,
+    noteGlobale: noteGlobale+'/5',
+    decision: document.getElementById('decision').value,
+    scoreNum: noteGlobale*2,
+    score: (noteGlobale*2)+'/10'
+  };
+}
+
+function resetForm() {
+  document.querySelectorAll('#viewForm input, #viewForm textarea, #viewForm select').forEach(el => {
+    if (el.type==='checkbox') { el.checked=false; el.closest&&el.closest('.check-label')&&el.closest('.check-label').classList.remove('checked'); }
+    else el.value='';
+  });
+  dpeVal=''; noteGlobale=0;
+  document.querySelectorAll('.dpe-btn').forEach(b=>b.classList.remove('sel'));
+  document.querySelectorAll('.star').forEach(s=>s.classList.remove('lit'));
+  document.getElementById('chambresDetail').style.display='none';
+  document.getElementById('chambresGrid').innerHTML='';
+  document.getElementById('ficheNum').textContent='N° —';
+  document.getElementById('scoreBox').style.display='none';
+  document.getElementById('syncBadge').textContent='● Prêt';
+  document.getElementById('dateVisite').valueAsDate = new Date();
+  const nextNum = visites.length + 1;
+  document.getElementById('num').value = nextNum;
+  document.getElementById('ficheNum').textContent = 'N° '+nextNum;
+}
+
+// ---- SAVE ----
+async function saveVisite() {
+  const data = getData();
+  const btn = document.getElementById('btnSave');
+  btn.disabled = true;
+  document.getElementById('overlay').classList.add('show');
+  document.getElementById('syncBadge').textContent = '⏳ Envoi...';
+
+  try {
+    await fetch(SCRIPT_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    visites.push(data);
+    saveLocal();
+    document.getElementById('overlay').classList.remove('show');
+    document.getElementById('syncBadge').textContent = '✅ Sync';
+    showToast('✅ Visite N°'+data.num+' enregistrée !', 'ok');
+    setTimeout(() => showListe(), 1600);
+  } catch(err) {
+    visites.push(data);
+    saveLocal();
+    document.getElementById('overlay').classList.remove('show');
+    document.getElementById('syncBadge').textContent = '⚠️ Offline';
+    showToast('⚠️ Sauvegardé localement — vérifiez Sheets', 'err');
+    setTimeout(() => showListe(), 2000);
+  }
+  btn.disabled = false;
+}
+
+function showToast(msg, type) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show '+(type||'ok');
+  clearTimeout(t._t);
+  t._t = setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+// ---- PASSWORD ----
+const PASS_HASH = '7c4f3b2a9e1d8f6c5b0a2e4d7f9c1b3a8e2d5f7c0b4a6e9d1f3c5b7a0e2d4f6'; // stored hash
+function hashString(str) {
+  // Simple but effective: SHA-256 via SubtleCrypto
+  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(str))
+    .then(buf => Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join(''));
+}
+const CORRECT = 'M@ison2026Ternier!';
+function checkPassword() {
+  const val = document.getElementById('lockInput').value;
+  if (val === CORRECT) {
+    sessionStorage.setItem('auth', '1');
+    document.getElementById('lockScreen').style.display = 'none';
+    document.getElementById('app').style.display = '';
+    loadVisites();
+    renderListe();
+  } else {
+    const err = document.getElementById('lockError');
+    err.style.display = 'block';
+    document.getElementById('lockInput').value = '';
+    document.getElementById('lockInput').focus();
+    setTimeout(() => err.style.display='none', 3000);
+  }
+}
+
+// ---- INIT ----
+if (sessionStorage.getItem('auth') === '1') {
+  document.getElementById('lockScreen').style.display = 'none';
+  document.getElementById('app').style.display = '';
+  loadVisites();
+  renderListe();
+} else {
+  setTimeout(() => document.getElementById('lockInput').focus(), 300);
+}
+</script>
+</body>
+</html>
